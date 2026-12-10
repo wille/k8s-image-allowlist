@@ -74,7 +74,7 @@ nothing.
 | `commonRepositories` | none | Repositories every listed namespace may run, on top of its own |
 | `ephemeralRepositories` | none | Repositories every listed namespace may use for ephemeral containers only, e.g. a debugging image for `kubectl debug` |
 
-See [examples/values.yaml](examples/values.yaml).
+See [examples/values.yaml](https://github.com/wille/k8s-image-allowlist/blob/master/examples/values.yaml).
 
 Namespaces that aren't listed aren't checked at all.
 

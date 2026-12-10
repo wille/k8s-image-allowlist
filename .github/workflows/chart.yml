@@ -23,6 +23,12 @@ jobs:
         run: helm lint charts/image-allowlist -f examples/values.yaml
       - name: Render
         run: helm template image-allowlist charts/image-allowlist -f examples/values.yaml
+      # The chart's README.md is a link to the one at the repository root; Artifact Hub
+      # shows the copy inside the package.
+      - name: Package has the README
+        run: |
+          helm package charts/image-allowlist -d "$RUNNER_TEMP"
+          tar -xzOf "$RUNNER_TEMP"/image-allowlist-*.tgz image-allowlist/README.md | grep -q '^# '
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
