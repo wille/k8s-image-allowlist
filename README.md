@@ -56,7 +56,7 @@ Kubernetes 1.30 or later, where `ValidatingAdmissionPolicy` is generally availab
 
 ```sh
 helm upgrade --install image-allowlist \
-  oci://ghcr.io/wille/charts/image-allowlist --version 0.1.0 \
+  oci://ghcr.io/wille/charts/image-allowlist --version 1.0.0 \
   -f values.yaml
 ```
 
