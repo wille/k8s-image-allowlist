@@ -1,0 +1,23 @@
+# Example values: three namespaces, one still in warn mode while its list is worked out.
+
+mode: deny
+
+commonRepositories:
+  - quay.io/jetstack/cert-manager-acmesolver
+
+ephemeralRepositories:
+  - index.docker.io/nicolaka/netshoot
+
+namespaces:
+  backend:
+    repositories:
+      - ghcr.io/example/backend
+      - index.docker.io/library/redis
+  frontend:
+    repositories:
+      - ghcr.io/example/frontend
+      - quay.io/oauth2-proxy/oauth2-proxy
+  tools:
+    mode: warn
+    repositories:
+      - ghcr.io/example/

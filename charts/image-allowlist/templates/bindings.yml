@@ -1,0 +1,25 @@
+{{- /*
+One binding per mode in use. warn: allowed, with a warning to the client and an audit
+annotation. deny: rejected, and audited.
+*/}}
+{{- range $mode, $actions := dict "warn" (list "Warn" "Audit") "deny" (list "Deny" "Audit") }}
+{{- $names := include "image-allowlist.namespacesInMode" (dict "root" $ "mode" $mode) | fromJsonArray }}
+{{- if $names }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $.Release.Name }}-{{ $mode }}
+spec:
+  policyName: {{ $.Release.Name }}
+  validationActions:
+    {{- toYaml $actions | nindent 4 }}
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml $names | nindent 12 }}
+{{- end }}
+{{- end }}

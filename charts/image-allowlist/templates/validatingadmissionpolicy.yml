@@ -1,0 +1,58 @@
+{{- range $name, $ns := .Values.namespaces }}
+{{- if not (has (($ns | default dict).mode | default $.Values.mode) (list "warn" "deny")) }}
+{{- fail (printf "namespaces.%s.mode: warn or deny" $name) }}
+{{- end }}
+{{- if not ($ns | default dict).repositories }}
+{{- fail (printf "namespaces.%s.repositories: list at least one repository" $name) }}
+{{- end }}
+{{- end }}
+{{- if .Values.namespaces }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  # Only the bindings below use this policy, and only for the namespaces they list.
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+  variables:
+    - name: lists
+      expression: {{ include "image-allowlist.lists" . | quote }}
+    - name: allowed
+      expression: "namespaceObject.metadata.name in variables.lists ? variables.lists[namespaceObject.metadata.name] : []"
+    - name: allowedEphemeral
+      expression: {{ printf "variables.allowed + %s" (toJson (.Values.ephemeralRepositories | default list)) | quote }}
+    - name: spec
+      expression: {{ include "image-allowlist.podSpec" "object" | quote }}
+    - name: containers
+      expression: {{ include "image-allowlist.normalise" "(variables.spec.containers + variables.spec.?initContainers.orValue([])).map(c, c.image)" | quote }}
+    - name: ephemeral
+      expression: {{ include "image-allowlist.normalise" "variables.spec.?ephemeralContainers.orValue([]).map(c, c.image)" | quote }}
+    # What the object ran before an update; those images are never re-checked.
+    - name: oldImages
+      expression: {{ printf "oldObject == null ? [] : %s" (include "image-allowlist.normalise" (printf "(%s.containers + %s.?initContainers.orValue([]) + %s.?ephemeralContainers.orValue([])).map(c, c.image)" (include "image-allowlist.podSpec" "oldObject") (include "image-allowlist.podSpec" "oldObject") (include "image-allowlist.podSpec" "oldObject"))) | quote }}
+    - name: deniedContainers
+      expression: {{ printf "variables.containers.filter(i, !(i in variables.oldImages) && %s)" (include "image-allowlist.denied" "allowed") | quote }}
+    - name: deniedEphemeral
+      expression: {{ printf "variables.ephemeral.filter(i, !(i in variables.oldImages) && %s)" (include "image-allowlist.denied" "allowedEphemeral") | quote }}
+  validations:
+    - expression: "size(variables.deniedContainers) == 0"
+      messageExpression: "'image not allowed in namespace ' + namespaceObject.metadata.name + ': ' + variables.deniedContainers.join(', ')"
+      reason: Forbidden
+    - expression: "size(variables.deniedEphemeral) == 0"
+      messageExpression: "'ephemeral container image not allowed in namespace ' + namespaceObject.metadata.name + ': ' + variables.deniedEphemeral.join(', ')"
+      reason: Forbidden
+{{- end }}

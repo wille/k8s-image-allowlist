@@ -1,0 +1,15 @@
+apiVersion: v2
+name: image-allowlist
+description: Which image repositories each namespace may run, enforced by a ValidatingAdmissionPolicy. No controller, webhook or CRDs.
+type: application
+version: 0.1.0
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/wille/k8s-image-allowlist
+sources:
+  - https://github.com/wille/k8s-image-allowlist
+keywords:
+  - admission
+  - validatingadmissionpolicy
+  - image
+  - allowlist
+  - security

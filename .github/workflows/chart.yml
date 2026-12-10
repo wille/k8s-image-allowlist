@@ -1,0 +1,50 @@
+name: chart
+
+# Lints and renders the chart on every push. A v* tag also packages it and pushes it
+# to GHCR as an OCI artifact: oci://ghcr.io/<owner>/charts/image-allowlist. The tag
+# must match the version in Chart.yaml.
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # 4.1.7
+      - name: Lint
+        run: helm lint charts/image-allowlist -f examples/values.yaml
+      - name: Render
+        run: helm template image-allowlist charts/image-allowlist -f examples/values.yaml
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write  # push to GHCR
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # 4.1.7
+      - name: Check the tag matches Chart.yaml
+        run: |
+          version="$(helm show chart charts/image-allowlist | sed -n 's/^version: //p')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME, Chart.yaml version $version" >&2
+            exit 1
+          fi
+      - name: Package
+        run: helm package charts/image-allowlist
+      - name: Push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push image-allowlist-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"

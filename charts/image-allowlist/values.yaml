@@ -1,0 +1,37 @@
+# Pins each listed namespace to the image repositories it may run. One
+# ValidatingAdmissionPolicy checks every container, init container and ephemeral
+# container (kubectl debug) in Pods and in workload templates (Deployment,
+# StatefulSet, DaemonSet, ReplicaSet, Job, CronJob), so a bad image fails at the
+# Deployment instead of as pods that never appear. Install one release per cluster.
+#
+# An entry is a fully qualified repository, the way the policy normalises images
+# (docker.io and bare Docker Hub names become index.docker.io/..., library/ for
+# official images): index.docker.io/library/redis, not redis. It allows that
+# repository at any tag or digest. An entry ending in / allows every repository under
+# that path: ghcr.io/example/.
+#
+# On an update only images that weren't in the object before are checked, so a
+# namespace switched to deny can still scale, relabel or delete what already runs.
+
+# How a namespace's violations are handled unless it sets its own mode: warn (allowed,
+# with a warning to the client and an audit annotation) or deny (rejected).
+mode: warn
+
+# Repositories every listed namespace may run, on top of its own list. Empty: none.
+#   - quay.io/jetstack/cert-manager-acmesolver
+commonRepositories:
+
+# Repositories every listed namespace may use for ephemeral containers only, on top of
+# its own list, e.g. a debugging image. Empty: kubectl debug only works with the
+# namespace's own images.
+#   - index.docker.io/nicolaka/netshoot
+ephemeralRepositories:
+
+# Namespace name -> its mode (optional) and repositories. Namespaces not listed aren't
+# checked at all.
+#   backend:
+#     mode: deny
+#     repositories:
+#       - ghcr.io/example/backend
+#       - index.docker.io/library/redis
+namespaces:
